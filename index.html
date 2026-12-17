@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Voltrift – Material-Demo</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="shaders.js"></script>
+<script src="materials.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font:13px system-ui,sans-serif}
+#ui{position:fixed;left:12px;top:12px;background:rgba(0,0,0,.6);color:#fff;padding:10px 12px;border-radius:8px;line-height:1.9;z-index:2}
+#ui input[type=range]{width:120px;vertical-align:middle}
+</style></head><body>
+<div id="ui">
+Qualität <select id="q"><option value="low">niedrig</option><option value="medium" selected>mittel</option><option value="high">hoch</option></select><br>
+<label><input type="checkbox" id="cel"> Cel-Look + Kanten</label><br>
+Schärfe <input id="sharp" type="range" min="1" max="12" step="0.5" value="4"><br>
+Stufen <input id="stp" type="range" min="1" max="8" step="1" value="3"><br>
+Farbbänder <input id="bands" type="range" min="2" max="8" step="1" value="4"><br>
+Pixel <input id="pix" type="range" min="1" max="6" step="1" value="1">
+</div>
+<script>
+const $ = id => document.getElementById(id);
+
+const R3 = new THREE.WebGLRenderer();
+R3.shadowMap.enabled = true;
+R3.shadowMap.type = THREE.PCFSoftShadowMap;
+R3.toneMapping = THREE.ACESFilmicToneMapping;
+R3.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(R3.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd3f0);
+scene.fog = new THREE.Fog(0xb8dcef, 150, 700);
+{
+  const e = new THREE.Scene();
+  e.background = new THREE.Color(0xbfe3f5);
+  e.add(new THREE.Mesh(new THREE.SphereGeometry(50, 16, 8), new THREE.MeshBasicMaterial({ color: 0x5b8fc9, side: THREE.BackSide })));
+  scene.environment = new THREE.PMREMGenerator(R3).fromScene(e, 0.04).texture;
+}
+
+const cam = new THREE.PerspectiveCamera(60, 1, 0.5, 1200);
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
+sun.position.set(120, 180, 80);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -200, right: 200, top: 200, bottom: -200, far: 600 });
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xcfe9ff, 0x3c4a2e, 0.9));
+
+// Gelände
+const tgeo = new THREE.PlaneGeometry(800, 800, 200, 200).rotateX(-Math.PI / 2);
+{
+  const p = tgeo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, VR.terr(p.getX(i), p.getZ(i)));
+  tgeo.computeVertexNormals();
+}
+const terrain = new THREE.Mesh(tgeo);
+terrain.receiveShadow = true;
+scene.add(terrain);
+
+// Wasser
+const water = new THREE.Mesh(new THREE.PlaneGeometry(800, 800, 160, 160).rotateX(-Math.PI / 2));
+water.position.y = -4;
+scene.add(water);
+
+// Fels und Vegetation (fester Seed, damit die Szene gleich bleibt)
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const rocks = new THREE.Group(), trees = new THREE.Group();
+scene.add(rocks, trees);
+for (let i = 0; i < 70; i++) {
+  const x = (rnd() * 2 - 1) * 260, z = (rnd() * 2 - 1) * 260, y = VR.terr(x, z);
+  if (y < -2) continue;
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + rnd() * 4, 2));
+  m.scale.set(1, 0.7 + rnd() * 0.5, 1);
+  m.position.set(x, y + 1, z);
+  m.rotation.y = rnd() * 6;
+  m.castShadow = m.receiveShadow = true;
+  rocks.add(m);
+}
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.9 });
+for (let i = 0; i < 90; i++) {
+  const x = (rnd() * 2 - 1) * 240, z = (rnd() * 2 - 1) * 240, y = VR.terr(x, z);
+  if (y < 0 || y > 30) continue;
+  const t = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 3, 6), trunkMat);
+  tr.position.y = 1.5;
+  const fo = new THREE.Mesh(new THREE.ConeGeometry(3, 8, 7));
+  fo.position.y = 6.5;
+  fo.castShadow = true;
+  t.add(tr, fo);
+  t.position.set(x, y, z);
+  t.userData.foliage = fo;
+  trees.add(t);
+}
+
+// Post-Processing: Rendering in Target, dann Farbkorrektur, Vignette, Pixelisierung
+const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4 });
+const pscene = new THREE.Scene(), pcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postMat = new THREE.ShaderMaterial({
+  uniforms: { tex: { value: rt.texture }, px: { value: 1 }, res: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
+  fragmentShader: `uniform sampler2D tex;uniform float px;uniform vec2 res;varying vec2 vUv;
+  void main(){
+    vec2 uv=vUv;
+    if(px>1.0) uv=(floor(uv*res/px)+0.5)*px/res;
+    vec3 c=texture2D(tex,uv).rgb;
+    c=pow(c,vec3(0.95,1.0,1.06))*vec3(1.04,1.0,0.94);
+    c*=1.0-smoothstep(0.35,0.9,distance(vUv,vec2(0.5)))*0.45;
+    gl_FragColor=vec4(c,1.0);
+  }`
+});
+pscene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+
+function size() {
+  const pr = R3.getPixelRatio();
+  R3.setSize(innerWidth, innerHeight);
+  rt.setSize(innerWidth * pr, innerHeight * pr);
+  postMat.uniforms.res.value.set(innerWidth * pr, innerHeight * pr);
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+}
+
+function build() {
+  const qn = $('q').value, q = VR.quality[qn], cel = $('cel').checked;
+  R3.setPixelRatio(Math.min(devicePixelRatio, q.pixel));
+  sun.shadow.mapSize.set(q.shadow, q.shadow);
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  const sets = VR.buildSets(q.tex, Math.min(q.aniso, R3.capabilities.getMaxAnisotropy()));
+  terrain.material = VR.terrainMaterial({ g: sets.grass.albedo, r: sets.rock.albedo, s: sets.sand.albedo, n: sets.grass.normal }, cel);
+  const rm = VR.rockMaterial(sets.rock, cel);
+  rocks.children.forEach(m => m.material = rm);
+  const fm = VR.foliageMaterial(cel);
+  trees.children.forEach(t => t.userData.foliage.material = fm);
+  water.material = VR.waterMaterial(cel);
+  size();
+}
+
+$('q').onchange = build;
+$('cel').onchange = build;
+$('sharp').oninput = e => VR.U.uSharp.value = +e.target.value;
+$('stp').oninput = e => VR.U.uStep.value = +e.target.value;
+$('bands').oninput = e => VR.U.uBands.value = +e.target.value;
+$('pix').oninput = e => postMat.uniforms.px.value = +e.target.value;
+addEventListener('resize', size);
+
+size();
+build();
+
+const t0 = performance.now();
+function loop(now) {
+  VR.U.uTime.value = (now - t0) / 1000;
+  const a = VR.U.uTime.value * 0.05;
+  cam.position.set(Math.sin(a) * 170, 42, Math.cos(a) * 170);
+  cam.lookAt(0, 4, 0);
+  R3.setRenderTarget(rt);
+  R3.render(scene, cam);
+  R3.setRenderTarget(null);
+  R3.render(pscene, pcam);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body></html>
