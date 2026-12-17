@@ -1,6 +1,6 @@
 // Procedural PBR textures and material factory for Three.js r160.
-window.VR = window.VR || {};
-const VR = window.VR;
+(() => {
+const VR = window.VR = window.VR || {};
 VR.blank = new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);
 VR.blank.needsUpdate = true;
 
@@ -107,3 +107,4 @@ VR.waterMaterial = cel => VR.bake(
 VR.foliageMaterial = cel => VR.bake(
   new THREE.MeshStandardMaterial({color:0x3f8a3a,roughness:0.8}),
   'foliage'+(cel?'|cel':''),null,cel?['foliage','cel']:['foliage']);
+})();
