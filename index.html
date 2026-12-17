@@ -149,6 +149,10 @@ function build() {
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   VR.U.uCel.value = cel ? 1 : 0;
+  if (terrain.material) terrain.material.dispose();
+  if (water.material) water.material.dispose();
+  if (rocks.children[0]?.material) rocks.children[0].material.dispose();
+  if (trees.children[0]?.userData.foliage.material) trees.children[0].userData.foliage.material.dispose();
   const sets = VR.buildSets(q.tex, Math.min(q.aniso, R3.capabilities.getMaxAnisotropy()));
   terrain.material = VR.terrainMaterial({
     g: sets.grass.albedo, r: sets.rock.albedo, s: sets.sand.albedo,
