@@ -65,14 +65,21 @@ VR.makePBR = options => {
     rough:texture(canvases.r,false),ao:texture(canvases.o,false)};
 };
 
-VR.buildSets = (res,aniso) => ({
-  grass:VR.makePBR({res,aniso,period:4,rough:[0.8,0.95],bump:1.0,
-    colors:[[38,84,30],[56,112,40],[78,134,52],[100,156,66]]}),
-  rock:VR.makePBR({res,aniso,period:4,rough:[0.7,0.95],bump:1.6,
-    colors:[[70,72,80],[98,98,108],[124,122,130],[150,146,152]]}),
-  sand:VR.makePBR({res,aniso,period:4,rough:[0.85,0.95],bump:0.6,
-    colors:[[186,166,112],[206,186,132],[224,204,156]]})
-});
+const textureSetCache = new Map();
+VR.buildSets = (res,aniso) => {
+  const cacheKey = res + ':' + aniso;
+  if (textureSetCache.has(cacheKey)) return textureSetCache.get(cacheKey);
+  const sets = {
+    grass:VR.makePBR({res,aniso,period:4,rough:[0.8,0.95],bump:1.0,
+      colors:[[38,84,30],[56,112,40],[78,134,52],[100,156,66]]}),
+    rock:VR.makePBR({res,aniso,period:4,rough:[0.7,0.95],bump:1.6,
+      colors:[[70,72,80],[98,98,108],[124,122,130],[150,146,152]]}),
+    sand:VR.makePBR({res,aniso,period:4,rough:[0.85,0.95],bump:0.6,
+      colors:[[186,166,112],[206,186,132],[224,204,156]]})
+  };
+  textureSetCache.set(cacheKey,sets);
+  return sets;
+};
 
 VR.bake = (material,key,textures,parts) => {
   const t=textures||{};
