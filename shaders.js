@@ -91,7 +91,7 @@ VR.patches = {
       float roughBiome = terrainBiome(vWP,normalize(vWN));
       if (roughBiome > 0.5 && roughBiome < 1.5) terrainRough = triValue(uRoughR,vWP,normalize(vWN));
       if (roughBiome > 1.5) terrainRough = triValue(uRoughS,vWP,normalize(vWN));
-      roughnessFactor *= terrainRough;`);
+      float roughnessFactor = roughness * terrainRough;`);
   },
   nrm: shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
