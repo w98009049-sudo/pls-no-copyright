@@ -37,6 +37,12 @@ vec3 tri(sampler2D t, vec3 p, vec3 n) {
 float triValue(sampler2D t, vec3 p, vec3 n) {
   return tri(t,p,n).r;
 }
+float terrainBiome(vec3 p, vec3 n) {
+  float noiseBiome = vnoise(p.xz*0.012);
+  if (p.y < -2.5 || (noiseBiome > 0.7 && n.y > 0.62)) return 2.0;
+  if (n.y < 0.62) return 1.0;
+  return 0.0;
+}
 `,
   normal: `
 vec3 triNormal(sampler2D t, vec3 p, vec3 n) {
@@ -75,28 +81,26 @@ VR.patches = {
   terrain: shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
       vec3 wn = normalize(vWN);
-      float noiseBiome = vnoise(vWP.xz*0.012);
-      float vBiome = 0.0;
-      if (noiseBiome > 0.7 && wn.y > 0.62) vBiome = 2.0;
-      if (wn.y < 0.62) vBiome = 1.0;
-      if (vWP.y < -2.5) vBiome = 2.0;
+      float vBiome = terrainBiome(vWP,wn);
       vec3 col = tri(uTexG,vWP,wn);
       if (vBiome > 0.5 && vBiome < 1.5) col = tri(uTexR,vWP,wn);
       if (vBiome > 1.5) col = tri(uTexS,vWP,wn);
       diffuseColor.rgb = col;`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
       float terrainRough = triValue(uRoughG,vWP,normalize(vWN));
-      if (vBiome > 0.5 && vBiome < 1.5) terrainRough = triValue(uRoughR,vWP,normalize(vWN));
-      if (vBiome > 1.5) terrainRough = triValue(uRoughS,vWP,normalize(vWN));
+      float roughBiome = terrainBiome(vWP,normalize(vWN));
+      if (roughBiome > 0.5 && roughBiome < 1.5) terrainRough = triValue(uRoughR,vWP,normalize(vWN));
+      if (roughBiome > 1.5) terrainRough = triValue(uRoughS,vWP,normalize(vWN));
       roughnessFactor *= terrainRough;`);
   },
   nrm: shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       vec3 gwn = normalize(vWN);
+      float normalBiome = terrainBiome(vWP,gwn);
       vec3 mappedN = triNormal(uNrmG,vWP,gwn);
-      if (vBiome > 0.5 && vBiome < 1.5) mappedN = triNormal(uNrmR,vWP,gwn);
-      if (vBiome > 1.5) mappedN = triNormal(uNrmS,vWP,gwn);
+      if (normalBiome > 0.5 && normalBiome < 1.5) mappedN = triNormal(uNrmR,vWP,gwn);
+      if (normalBiome > 1.5) mappedN = triNormal(uNrmS,vWP,gwn);
       vec3 blendedN = normalize(mix(gwn,mappedN,clamp(uNrmAmt,0.0,1.0)));
       normal = normalize((viewMatrix*vec4(blendedN,0.0)).xyz);`);
   },
