@@ -9,6 +9,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font:13px system-
 #ui input[type=range]{width:120px;vertical-align:middle}
 #help{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2;background:rgba(0,0,0,.58);color:white;padding:9px 14px;border-radius:8px;text-align:center;max-width:90vw}
 canvas{display:block;touch-action:none;cursor:crosshair}
+#touch-controls{position:fixed;left:14px;bottom:64px;z-index:3;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:5px}
+#touch-controls button{border:1px solid #ffffff88;border-radius:10px;background:#111b;color:white;font-size:20px;touch-action:none}
+#touch-controls button:active{background:#527b9c}
+@media(pointer:fine){#touch-controls{display:none}}
 </style></head><body>
 <div id="ui">
 Qualität <select id="q"><option value="low">niedrig</option><option value="medium" selected>mittel</option><option value="high">hoch</option></select><br>
@@ -18,7 +22,11 @@ Stufen <input id="stp" type="range" min="1" max="8" step="1" value="3"><br>
 Farbbänder <input id="bands" type="range" min="2" max="8" step="1" value="4"><br>
 Pixel <input id="pix" type="range" min="1" max="6" step="1" value="1">
 </div>
-<div id="help">Klicken zum Spielen · WASD bewegen · Maus umsehen · Leertaste hoch · Strg runter · Shift schneller · Esc Maus lösen</div>
+<div id="touch-controls" aria-label="Touch movement controls">
+  <span></span><button data-key="KeyW">▲</button><span></span>
+  <button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button>
+</div>
+<div id="help">WASD bewegen · Maus ziehen zum Umsehen · Leertaste hoch · Strg runter · Shift schneller</div>
 <script>
 const $ = id => document.getElementById(id);
 
@@ -169,6 +177,15 @@ build();
 // First-person browser controls: pointer lock on desktop, drag-look on touch.
 let yaw = 0, pitch = -0.18, lastFrame = performance.now();
 const pressed = Object.create(null);
+document.querySelectorAll('#touch-controls button').forEach(button => {
+  const key = button.dataset.key;
+  const down = event => { event.preventDefault(); pressed[key] = true; };
+  const up = event => { event.preventDefault(); pressed[key] = false; };
+  button.addEventListener('pointerdown', down);
+  button.addEventListener('pointerup', up);
+  button.addEventListener('pointercancel', up);
+  button.addEventListener('lostpointercapture', up);
+});
 const canvas = R3.domElement;
 addEventListener('keydown', e => { pressed[e.code] = true; if (['Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => { pressed[e.code] = false; });
