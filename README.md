@@ -1,20 +1,31 @@
 # Voltrift Royale – Material-Demo
 
-Browser-Demo für Texturen und Shader (Three.js, ohne Build-Schritt).
+Browser-Demo für prozedurale Materialien und Shader mit Three.js r160. Kein Build-Schritt erforderlich.
 
 ## Live ansehen (GitHub Pages)
-1. Repository auf GitHub anlegen (z. B. `voltrift-royale`) und alle Dateien hochladen.
-2. Settings → Pages → Source: „Deploy from a branch“, Branch `main`, Ordner `/ (root)`.
-3. Nach ca. einer Minute ist die Seite unter `https://<dein-name>.github.io/voltrift-royale/` erreichbar.
+
+1. Öffne **Settings → Pages**.
+2. Wähle unter **Build and deployment → Source** die Option **GitHub Actions**.
+3. Öffne danach **Actions → Deploy Voltrift Royale to GitHub Pages** und starte den Workflow über **Run workflow**, falls er nicht automatisch startet.
+4. Nach einem erfolgreichen Deployment ist die Demo unter folgender Adresse erreichbar:
+   https://w98009049-sudo.github.io/pls-no-copyright/
+
+> Wichtig: Das Repository muss öffentlich sein oder dein GitHub-Tarif muss Pages für private Repositories unterstützen. Der Workflow kann Pages nicht selbst aktivieren, wenn GitHub die Pages-API für das Repository noch nicht freigeschaltet hat.
 
 ## Dateien
-- `index.html` – Demo-Szene mit Gelände, Fels, Wasser, Vegetation, Post-Processing
-- `shaders.js` – GLSL-Definitionen und onBeforeCompile-Patches (`VR.U` für Parameter)
-- `materials.js` – prozedurale PBR-Sätze und Material-Fabrik (`VR.quality` für Stufen)
 
-## Parameter
-- `VR.U.uSharp` – Schärfe der Triplanar-Übergänge (höher = härter)
-- `VR.U.uStep` – Stufen der Gewichte (niedriger = gröbere Treppen)
-- `VR.U.uBands` – Farbstufen im Cel-Look
-- `VR.U.uTile` – Texturdichte
-- `VR.U.uNrmAmt` – Stärke der triplanaren Normal-Map
+- `index.html` – Szene mit Gelände, Felsen, Wasser, Vegetation und Post-Processing
+- `shaders.js` – GLSL-Definitionen und Shader-Patches
+- `materials.js` – prozedurale Albedo-, Normal-, Roughness- und AO-Texturen
+- `.github/workflows/pages.yml` – Syntaxprüfung und automatisches Pages-Deployment
+
+## Qualität und Parameter
+
+- Qualität: Auflösung, Schatten und Texturdetails
+- Cel-Look: quantisierte Farben und Kanten
+- Schärfe: Triplanar-Gewichtung
+- Stufen: Quantisierung der Triplanar-Gewichte
+- Farbbänder: Anzahl der Cel-Farbstufen
+- Pixel: Pixelisierung des finalen Bildes
+
+Die Demo benötigt WebGL und lädt Three.js r160 von jsDelivr. Eine Internetverbindung ist daher erforderlich.
