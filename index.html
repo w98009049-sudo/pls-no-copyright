@@ -7,6 +7,8 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#000;font:13px system-ui,sans-serif}
 #ui{position:fixed;left:12px;top:12px;background:rgba(0,0,0,.6);color:#fff;padding:10px 12px;border-radius:8px;line-height:1.9;z-index:2}
 #ui input[type=range]{width:120px;vertical-align:middle}
+#help{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2;background:rgba(0,0,0,.58);color:white;padding:9px 14px;border-radius:8px;text-align:center;max-width:90vw}
+canvas{display:block;touch-action:none;cursor:crosshair}
 </style></head><body>
 <div id="ui">
 Qualität <select id="q"><option value="low">niedrig</option><option value="medium" selected>mittel</option><option value="high">hoch</option></select><br>
@@ -16,6 +18,7 @@ Stufen <input id="stp" type="range" min="1" max="8" step="1" value="3"><br>
 Farbbänder <input id="bands" type="range" min="2" max="8" step="1" value="4"><br>
 Pixel <input id="pix" type="range" min="1" max="6" step="1" value="1">
 </div>
+<div id="help">Klicken zum Spielen · WASD bewegen · Maus umsehen · Leertaste hoch · Strg runter · Shift schneller · Esc Maus lösen</div>
 <script>
 const $ = id => document.getElementById(id);
 
@@ -91,7 +94,8 @@ for (let i = 0; i < 90; i++) {
   if (y < 0 || y > 30) continue;
   const t = new THREE.Group();
   const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 3, 6), trunkMat);
-  tr.position.y = 1.5;\n  tr.castShadow = true;
+  tr.position.y = 1.5;
+  tr.castShadow = true;
   const fo = new THREE.Mesh(new THREE.ConeGeometry(3, 8, 7));
   fo.position.y = 6.5;
   fo.castShadow = true;
@@ -136,6 +140,7 @@ function build() {
   const shadowSize = Math.min(q.shadow, maxShadow);
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  VR.U.uCel.value = cel ? 1 : 0;
   const sets = VR.buildSets(q.tex, Math.min(q.aniso, R3.capabilities.getMaxAnisotropy()));
   terrain.material = VR.terrainMaterial({
     g: sets.grass.albedo, r: sets.rock.albedo, s: sets.sand.albedo,
@@ -161,12 +166,51 @@ addEventListener('resize', size);
 size();
 build();
 
-const t0 = performance.now();
+// First-person browser controls: pointer lock on desktop, drag-look on touch.
+let yaw = 0, pitch = -0.18, lastFrame = performance.now();
+const pressed = Object.create(null);
+const canvas = R3.domElement;
+addEventListener('keydown', e => { pressed[e.code] = true; if (['Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault(); });
+addEventListener('keyup', e => { pressed[e.code] = false; });
+addEventListener('blur', () => { for (const key in pressed) pressed[key] = false; });
+canvas.addEventListener('click', () => {
+  if (matchMedia('(pointer:fine)').matches && canvas.requestPointerLock) canvas.requestPointerLock();
+});
+let touchLook = false, lastX = 0, lastY = 0;
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') {
+    touchLook = true; lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  if (document.pointerLockElement === canvas) {
+    yaw -= e.movementX * 0.0022; pitch -= e.movementY * 0.0022;
+  } else if (touchLook && e.pointerType === 'touch') {
+    yaw -= (e.clientX-lastX) * 0.004; pitch -= (e.clientY-lastY) * 0.004;
+    lastX = e.clientX; lastY = e.clientY;
+  }
+});
+canvas.addEventListener('pointerup', () => touchLook = false);
+canvas.addEventListener('pointercancel', () => touchLook = false);
+cam.position.set(0, VR.terr(0, 70) + 8, 70);
 function loop(now) {
-  VR.U.uTime.value = (now - t0) / 1000;
-  const a = VR.U.uTime.value * 0.05;
-  cam.position.set(Math.sin(a) * 170, 42, Math.cos(a) * 170);
-  cam.lookAt(0, 4, 0);
+  const dt = Math.min((now - lastFrame) / 1000, 0.05);
+  lastFrame = now;
+  VR.U.uTime.value = now / 1000;
+  const forward = (pressed.KeyW || pressed.ArrowUp ? 1 : 0) - (pressed.KeyS || pressed.ArrowDown ? 1 : 0);
+  const strafe = (pressed.KeyD ? 1 : 0) - (pressed.KeyA ? 1 : 0);
+  const vertical = (pressed.Space ? 1 : 0) - (pressed.ControlLeft || pressed.ControlRight ? 1 : 0);
+  const speed = pressed.ShiftLeft || pressed.ShiftRight ? 90 : 32;
+  const length = Math.hypot(forward, strafe) || 1;
+  cam.position.x += (Math.sin(yaw)*forward + Math.cos(yaw)*strafe) / length * speed * dt;
+  cam.position.z += (-Math.cos(yaw)*forward + Math.sin(yaw)*strafe) / length * speed * dt;
+  cam.position.y += vertical * speed * dt;
+  cam.position.x = THREE.MathUtils.clamp(cam.position.x, -380, 380);
+  cam.position.z = THREE.MathUtils.clamp(cam.position.z, -380, 380);
+  cam.position.y = Math.max(VR.terr(cam.position.x,cam.position.z)+2.5, Math.min(180,cam.position.y));
+  cam.rotation.order = 'YXZ';
+  cam.rotation.set(THREE.MathUtils.clamp(pitch,-1.45,1.45),yaw,0);
   R3.setRenderTarget(rt);
   R3.render(scene, cam);
   R3.setRenderTarget(null);
