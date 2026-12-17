@@ -108,7 +108,7 @@ VR.patches = {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
       'diffuseColor.rgb = tri(uTexG,vWP,normalize(vWN));');
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>',
-      'roughnessFactor *= triValue(uRoughG,vWP,normalize(vWN));');
+      'float roughnessFactor = roughness * triValue(uRoughG,vWP,normalize(vWN));');
   },
   water: shader => {
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
