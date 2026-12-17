@@ -1,5 +1,6 @@
 // Procedural PBR textures and material factory for Three.js r160.
-const VR = window.VR = window.VR || {};
+window.VR = window.VR || {};
+const VR = window.VR;
 VR.blank = new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);
 VR.blank.needsUpdate = true;
 
